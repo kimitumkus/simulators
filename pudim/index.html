@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pudim Simulator</title>
+<meta name="claude:search" content="Simulador de pudim em 3D. A pessoa ajusta ovos, gemas, leite condensado, baunilha, caramelo, forno, tempo e forma, e vê um pudim flutuando sobre um fundo cinza mudar de cor, textura, furinhos e formato. Dá para girar, dar zoom, cutucar e cortar o pudim para ver o interior, em estilo 3D clássico, 2D ou anime. No modo desafio, clientes pedem um pudim e ele fica censurado até a revelação. Pudding simulator, flan simulator, jogo de cozinha.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#191919;--mut:#474747;--line:rgba(0,0,0,.2);--pud:#f3d48c;--car:#a8520f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color:var(--ink);font:15px/1.4 Onest,system-ui,sans-serif;background:linear-gradient(180deg,#f4f4f4 0%,#d4d4d4 52%,#a6a6a6 100%)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#c:active{cursor:grabbing}
+#wait{position:fixed;left:calc(50% + 160px);top:50%;transform:translate(-50%,-50%);color:var(--mut)}
+#p{position:fixed;left:0;top:0;bottom:0;width:320px;padding:24px 20px 32px 28px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.3) transparent}
+h1{font-size:32px;line-height:1;font-weight:800;letter-spacing:-.035em;margin:0 0 20px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 16px}
+legend{float:left;width:100%;font-weight:700;font-size:16px;padding:0;margin-bottom:6px}
+legend+*{clear:both}
+.r{display:grid;grid-template-columns:1fr auto;padding-top:6px}
+.r output{font-weight:700;font-variant-numeric:tabular-nums}
+.r input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;background:none;cursor:pointer;--f:0%;--t:linear-gradient(90deg,var(--fill,#191919) var(--f),rgba(0,0,0,.18) var(--f))}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--t)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--t)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid #191919}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #191919}
+#tc{--t:linear-gradient(90deg,#fff 0 18%,#f3d27a 30%,#d98a25 45%,#a8520f 56%,#5b2207 70%,#160a06 86%)}
+.o{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
+.o label{position:relative;cursor:pointer}
+.o input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.o span{display:flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid rgba(0,0,0,.32);font-size:14px}
+.o label:hover span{border-color:#191919}
+.o :checked+span{background:#191919;border-color:#191919;color:#fff}
+.o :focus-visible+span{outline:2px solid #191919;outline-offset:2px}
+.n{margin:8px 0 0;font-size:13px;color:var(--mut)}
+#cred{margin-top:20px}
+.b{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.b button,#cb{min-height:44px;border-radius:22px;border:1px solid #191919;background:none;padding:0 16px;font-weight:500;cursor:pointer}
+.b button:hover{background:rgba(255,255,255,.5)}
+</style>
+<canvas id="c" tabindex="0" aria-label="Pudim em 3D. Arraste para girar, use a rolagem para zoom, clique para cutucar."></canvas>
+<p id="wait">Desenformando…</p>
+
+<form id="p">
+<h1>Pudim Simulator</h1>
+<div class="o" id="modo" role="radiogroup" aria-label="Modo"><label><input type="radio" name="modo" id="modo-livre" value="livre" checked><span>Livre</span></label><label><input type="radio" name="modo" id="modo-desafio" value="desafio"><span>Desafio</span></label></div>
+<section id="rs" aria-live="polite"></section>
+<fieldset><legend>Massa</legend>
+<div class="r"><label for="ov">Ovos inteiros</label><output id="ov-v"></output><input type="range" id="ov" min="0" max="12" step="1"></div>
+<div class="r"><label for="ge">Gemas extras</label><output id="ge-v"></output><input type="range" id="ge" min="0" max="12" step="1" style="--fill:var(--pud)"></div>
+<div class="r"><label for="lc">Leite condensado</label><output id="lc-v"></output><input type="range" id="lc" min="0.5" max="3" step="0.5"></div>
+<p class="n">O leite comum entra na mesma medida do condensado.</p>
+</fieldset>
+<fieldset><legend>Baunilha</legend><div class="o" id="vt"></div>
+<div class="r" id="vqr"><label for="vq">Quantidade</label><output id="vq-v"></output><input type="range" id="vq" min="0" max="30" step="1"></div>
+</fieldset>
+<fieldset><legend>Caramelo</legend>
+<div class="r"><label for="ac">Açúcar</label><output id="ac-v"></output><input type="range" id="ac" min="0" max="500" step="10"></div>
+<div class="r"><label for="tc">Tempo no fogo</label><output id="tc-v"></output><input type="range" id="tc" min="0" max="15" step="0.5"></div>
+</fieldset>
+<fieldset><legend>Forno</legend><div class="o" id="fo"></div>
+<div class="r"><label for="te" id="te-l">Temperatura</label><output id="te-v"></output><input type="range" id="te"></div>
+<div class="r"><label for="mi">Tempo</label><output id="mi-v"></output><input type="range" id="mi"></div>
+</fieldset>
+<fieldset><legend>Forma</legend><div class="o" id="fm"></div></fieldset>
+<div class="b"><button type="button" id="ideal">Receita ideal</button><button type="button" id="sorte">Sortear</button></div>
+<p class="n" id="cred">Ideia por Kimi Tumkus, programado por Claude</p>
+</form>
+
+<style>
+#v{position:fixed;right:28px;top:24px;width:250px;text-align:right;pointer-events:none}
+#v h2{font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;text-wrap:balance}
+#v p{margin:0;font-size:14px;color:#333}
+#nota{font-weight:800;font-size:44px;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-bottom:8px}
+#nota small{font-size:16px;font-weight:500;letter-spacing:0}
+#k{position:fixed;left:calc(50% + 160px);bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:20px;width:max-content;max-width:calc(100vw - 360px)}
+#k{flex-wrap:wrap;justify-content:center;row-gap:10px}
+#k .s{font-size:13px;width:130px}
+#k .s input{display:block}
+#es{flex-wrap:nowrap;padding:0}#es span{min-height:44px;border-radius:22px;background:rgba(255,255,255,.35);white-space:nowrap}#es :checked+span{background:#191919}
+#cb{background:#191919;color:#fff;padding:0 20px;white-space:nowrap}
+#k:not(.on) .s{display:none}
+@media(max-width:620px){
+#p{top:50%;width:100%;padding:14px 18px 28px;background:#dedede;border-top:1px solid var(--line)}
+#p h1{display:none}
+#c{height:50%}#wait{left:50%;top:25%}
+#v{left:16px;right:16px;top:12px;width:auto;text-align:left}
+#v h2{font-size:18px;margin:0}#v p{display:none}#nota{font-size:26px;margin:0}
+#k{left:0;right:0;transform:none;bottom:calc(50% + 10px);width:100%;max-width:none;padding:0 16px;gap:12px;justify-content:center}
+#k .s{width:auto;flex:1}#k{row-gap:6px}#es span{min-height:38px}
+}
+@media(min-width:621px) and (max-width:980px){#p{width:264px;padding:20px 14px 28px 18px}h1{font-size:27px}#v{width:200px;right:18px}#v h2{font-size:20px}#wait{left:calc(50% + 132px)}#k{left:calc(50% + 132px);gap:12px;max-width:calc(100vw - 284px)}#k .s{width:clamp(72px,12vw,120px)}}
+</style>
+<section id="v" aria-live="polite"><div id="nota"></div><h2 id="ti"></h2><p id="tx"></p></section>
+<style>
+#modo{gap:0;margin-bottom:18px;padding:0}#modo label{flex:1}#modo span{justify-content:center;min-height:44px;font-weight:700}
+#modo label:first-child span{border-radius:22px 0 0 22px;border-right:0}#modo label:last-child span{border-radius:0 22px 22px 0}
+#pd{position:fixed;right:28px;top:24px;width:270px;text-align:right;pointer-events:none}
+#pd p{margin:0}#pd .c{font-size:14px;color:#333;margin-bottom:6px}#pd .f{font-size:19px;line-height:1.28;font-weight:700;letter-spacing:-.015em;text-wrap:pretty}
+#rs{border-top:1px solid var(--line);padding:12px 0 18px}
+#rs .t{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px}#rs .t b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+#rs .e{font-size:26px;line-height:1;letter-spacing:2px}#rs .e i{font-style:normal;color:rgba(0,0,0,.22)}
+#rs ul{list-style:none;margin:0 0 12px;padding:0;font-size:14px}#rs li{display:grid;grid-template-columns:18px 1fr;padding:5px 0;border-top:1px solid var(--line);line-height:1.3}
+#rs li.x{font-weight:700}#rs li svg{width:12px;height:12px;margin-top:3px;fill:none;stroke:currentColor;stroke-width:2.4}
+#rs .a{display:flex;gap:8px}#rs button,#rv{min-height:44px;border-radius:22px;border:1px solid #191919;background:none;padding:0 14px;font-weight:500;cursor:pointer;flex:auto;white-space:nowrap}
+#rs button.p,#rv{background:#191919;color:#fff}#rv{flex:none;padding:0 24px;font-weight:700}#rv:disabled{background:rgba(0,0,0,.14);border-color:transparent;color:#333;cursor:not-allowed}
+#falta{flex-basis:100%;text-align:center;font-size:14px;margin:0;min-height:20px}
+#cen{position:fixed;left:calc(50% + 160px);top:47%;transform:translate(-50%,-50%) rotate(-5deg);background:#111;color:#fff;font-weight:800;font-size:clamp(20px,3vw,34px);letter-spacing:.02em;padding:8px 26px;pointer-events:none}
+body:not(.jogo) :is(#pd,#cen,#rv,#falta),body:not(.fim) #rs,body.jogo :is(#v,.b){display:none}
+body.jogo:not(.monta) :is(#cen,#rv,#falta),body.monta #k :is(#cb,.s){display:none}
+body.monta #tc,body.monta #ge{--fill:#191919;--t:linear-gradient(90deg,#191919 var(--f),rgba(0,0,0,.18) var(--f))}
+fieldset:disabled{opacity:.62}fieldset:disabled *{cursor:default}input[type=range]:disabled{opacity:.45}
+@media(max-width:980px){#pd{width:210px;right:18px}#pd .f{font-size:16px}#cen{left:calc(50% + 132px)}}
+@media(max-width:620px){#pd{left:16px;right:16px;top:10px;width:auto;text-align:left}#pd .f{font-size:15px}#pd .c{font-size:13px;margin:0}#cen{left:50%;top:27%}#modo{margin-bottom:12px}}
+</style>
+<section id="pd" aria-live="polite"><p class="c" id="pd-c"></p><p class="f" id="pd-f"></p></section>
+<div id="cen">CENSURADO</div>
+<div id="k"><p id="falta"></p><button type="button" id="rv">Revele meu pudim</button><button type="button" id="cb" aria-pressed="false">Cortar pudim</button>
+<label class="s" for="cp">Posição<input type="range" id="cp" min="-100" max="100" step="1"></label>
+<label class="s" for="ca">Ângulo<input type="range" id="ca" min="0" max="360" step="1"></label>
+<div class="o" id="es" role="radiogroup" aria-label="Estilo da animação"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), T=THREE;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}, mix=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Dados ---------- */
+// Meio de cozimento: med(x) = temperatura que chega na massa; tau = minutos para aquecer.
+const FORNOS={
+ gas:{n:'Forno a gás',u:'°C',lo:80,hi:280,st:5,te:150,mi:120,mm:240,ms:5,tau:40,med:x=>20+.523*(x-20),dry:.25},
+ eletrico:{n:'Forno elétrico',u:'°C',lo:80,hi:250,st:5,te:150,mi:120,mm:240,ms:5,tau:39,med:x=>20+.523*(x-20),dry:.45},
+ lenha:{n:'Fogão a lenha',u:'°C',lo:100,hi:350,st:5,te:140,mi:110,mm:240,ms:5,tau:36,med:x=>20+.56*(x-20),dry:.6,torto:.5,fumo:.25},
+ boca:{n:'Boca do fogão',u:'chama',lo:0,hi:100,st:5,te:30,mi:70,mm:180,ms:5,tau:22,med:x=>79+.29*x,dry:0},
+ pressao:{n:'Panela de pressão',u:'chama',lo:0,hi:100,st:5,te:15,mi:25,mm:90,ms:1,tau:7,med:x=>87+.25*x,dry:0},
+ air:{n:'Air fryer',u:'°C',lo:80,hi:200,st:5,te:140,mi:60,mm:150,ms:5,tau:20,med:x=>20+.56*(x-20),dry:.9},
+ micro:{n:'Micro-ondas',u:'potência',lo:10,hi:100,st:10,te:30,mi:10,mm:30,ms:1,tau:3.2,med:x=>80+.35*x,dry:0,torto:.7,por:.14}
+};
+const FORMAS={classica:'Clássica com furo',ret:'Retangular',bowl:'Bowl',redonda:'Redonda lisa',canelada:'Canelada'};
+const BAUN={nada:'Sem',gotas:'Em gotas',favo:'Favo'};
+const IDEAL={ov:4,ge:2,lc:1,vt:'favo',vq:1,ac:200,tc:8,fo:'gas',te:150,mi:120,fm:'classica',cut:false,cp:0,ca:0,es:'3d'};
+let S={...IDEAL};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pudim')||'{}'))}catch(e){}
+
+let V=S; // receita mostrada na tela; no desafio é um pudim genérico até revelar
+let J={on:false,rev:false,i:0,est:{},tocou:{}},Livre=null,px=1,rev=null;
+const seguro=s=>({...s,fo:s.fo||'gas',vt:s.vt||'nada',fm:s.fm||'classica'}), oculto=()=>J.on&&!J.rev;
+
+/* ---------- Culinária ---------- */
+const FORMTAU={classica:1,ret:1.08,bowl:1.22,redonda:1.1,canelada:1.12};
+function cozinhar(s){
+ const f=FORNOS[s.fo], massa=s.ov*50+s.ge*18+s.lc*790, r=(s.ov*50+s.ge*18)/massa;
+ const tau=f.tau*Math.pow(massa/1026,.67)*FORMTAU[s.fm], tm=f.med(s.te);
+ const centro=tm-(tm-20)*Math.exp(-s.mi/tau), borda=tm-(tm-20)*Math.exp(-s.mi/(tau*.35));
+ const cozido=ss(66,81,centro), liga=ss(.05,.17,r), firme=cozido*liga;
+ const por=clamp(ss(89,104,borda)*(.35+.65*ss(60,85,centro))+(f.por||0)*cozido+.3*ss(3.7,7,s.mi/tau)*ss(80,90,tm));
+ const seco=clamp(f.dry*ss(165,260,f.u==='°C'?s.te:0)*ss(15,90,s.mi)*1.5);
+ const gema=clamp(((s.ov+s.ge)*18/massa-.03)/.22);
+ const ce=s.ac?s.tc*Math.pow(200/s.ac,.3):0;
+ return{f,massa,r,centro,cozido,liga,firme,por,seco,gema,ce,cai:1-ss(.12,.72,firme),borracha:ss(.34,.55,r)}
+}
+function veredito(s,q){
+ let nt=100;
+ nt-=60*(1-ss(.3,.95,q.firme))+38*ss(.03,.6,q.por)+25*q.borracha+22*q.seco;
+ nt-=s.ac?clamp(Math.abs(q.ce-8)-1.2,0,5)*5:15; if(s.ac>380)nt-=6; if(s.vt==='nada'||!s.vq)nt-=4;
+ if(s.vt==='gotas'&&s.vq>20)nt-=6;
+ nt=Math.round(clamp(nt,0,100));
+ const c=Math.round(q.centro)+' °C no centro. ';
+ let a;
+ if(q.liga<.35)a=['Creme derretido','Falta ovo para dar liga. Pode assar o quanto quiser que não firma.'];
+ else if(q.cozido<.12)a=['Sopa de pudim',c+'Nem começou a firmar. Precisa de mais tempo ou mais calor.'];
+ else if(q.firme<.55)a=['Desabou',c+'Desenformou cedo demais e o meio ainda está mole.'];
+ else if(q.seco>.55)a=['Pudim tostado',c+'O calor secou e queimou a casca.'];
+ else if(q.borracha>.5)a=['Omelete doce','É ovo demais para pouco leite. Ficou firme, mas borrachudo.'];
+ else if(q.por>.55)a=['Queijo suíço',c+'Ferveu por dentro e encheu de furinhos.'];
+ else if(q.ce>=11.5)a=['Caramelo queimado','A massa se salvou, mas a calda passou do ponto e amargou.'];
+ else if(q.por>.12)a=['Pudim com furinhos',c+'Passou um pouco do calor. Tem quem prefira assim.'];
+ else if(q.firme<.9)a=['Quase lá',c+'Cremoso e bem tremelicante, só um pouco mole.'];
+ else if(!s.ac)a=['Pudim pelado','A massa está ótima, mas cadê o caramelo?'];
+ else if(q.ce<4)a=['Açúcar cru por cima','A massa ficou lisa, mas o açúcar não derreteu.'];
+ else if(nt>=93)a=['Lisinho, sem furinhos',c+'Firme, cremoso e com caramelo no ponto.'];
+ else a=['Pudim muito bom',c+'Massa lisa. Dá para acertar um detalhe da receita ou da calda.'];
+ return[nt,...a]
+}
+const rampa=(st,t)=>{for(let i=1;i<st.length;i++)if(t<=st[i][0]){const a=st[i-1],b=st[i];return new T.Color(a[1]).lerp(new T.Color(b[1]),clamp((t-a[0])/(b[0]-a[0])))}return new T.Color(st[st.length-1][1])};
+const CORM=[[0,'#f7ecd2'],[.33,'#f4d891'],[.65,'#f3bb45'],[1,'#ee9718']];
+const CORC=[[0,'#fbfaf6'],[2.6,'#f7f0de'],[4.5,'#efc566'],[6.5,'#c96f14'],[8,'#8f3a07'],[10,'#4a1804'],[12,'#1f0d07'],[15,'#0b0807']];
+
+/* ---------- Cena ---------- */
+const cv=$('c'), R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,stencil:true});
+R.outputEncoding=T.sRGBEncoding; R.toneMapping=T.LinearToneMapping; R.toneMappingExposure=.98; R.localClippingEnabled=true;
+const sc=new T.Scene(), cam=new T.PerspectiveCamera(30,1,.1,60); cam.position.set(1.6,2.35,5.2);
+const ctl=new T.OrbitControls(cam,cv); ctl.enablePan=false; ctl.enableDamping=true; ctl.dampingFactor=.07; ctl.minDistance=2; ctl.maxDistance=11; ctl.target.set(0,-.05,0);
+{ // estúdio com softboxes, só para os reflexos
+ const e=new T.Scene(), cx=(x,y,z,w,h,d,i)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({side:T.DoubleSide}));m.material.color.setScalar(i);m.position.set(x,y,z);e.add(m)};
+ cx(0,0,0,20,14,20,.2);cx(-1,6.5,-3,5,.2,2.2,9);cx(-9,2.5,3,.2,5,4,9);cx(8,3,-6,.2,7,2,8);cx(4,2,9.5,1.6,5,.2,4);cx(0,-6.8,0,19,.2,19,.2);
+ const g=new T.PMREMGenerator(R); sc.environment=g.fromScene(e,.03).texture;
+}
+const key=new T.DirectionalLight('#fff6e8',.75); key.position.set(-3,5,3); sc.add(key,new T.HemisphereLight('#ffffff','#cfc8c0',.6));
+const G=new T.Group(); G.matrixAutoUpdate=false; sc.add(G);
+// sombra solta, embaixo do pudim
+const sh=document.createElement('canvas'); sh.width=sh.height=128;
+{const x=sh.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.36)');g.addColorStop(.35,'rgba(0,0,0,.2)');g.addColorStop(.7,'rgba(0,0,0,.05)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+const sh2=document.createElement('canvas');sh2.width=sh2.height=256;{const x=sh2.getContext('2d');x.fillStyle='rgba(0,0,0,.2)';x.arc(128,128,66,0,7);x.fill()}
+const somM=new T.CanvasTexture(sh),somD=new T.CanvasTexture(sh2);
+const som=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:somM,transparent:true,depthWrite:false})); som.rotation.x=-Math.PI/2; som.position.y=-1.15; sc.add(som);
+
+/* ---------- Material da massa: furinhos, favo e gradiente de cozimento em 3D ---------- */
+const plano=new T.Plane(new T.Vector3(0,0,-1),0), corte=[plano];
+const U={uPor:{value:0},uFavo:{value:0},uCar:{value:new T.Color()},uMancha:{value:0},uH:{value:1},uC:{value:new T.Vector4(0,1,1,1)},uCru:{value:0},uSeco:{value:0},uTorto:{value:0},uEst:{value:0},uPl:{value:new T.Vector4(0,0,0,99)}};
+// Acabamento 2D (uEst 1) e anime (uEst 2): ignora a luz física e pinta em blocos.
+const FIM=(b,linha,calda)=>`
+ gl_FragColor=vec4(outgoingLight,diffuseColor.a);
+ if(uEst>.5){
+  vec3 b=${b},Nv=normalize(normal),V=normalize(vViewPosition),Lz=normalize(vec3(-.5,.75,.5));
+  float df=dot(Nv,Lz),sp=dot(Nv,normalize(Lz+V)),lum=dot(b,vec3(.3,.6,.1)),cap=uIsCap,cd=${calda}; vec3 c;
+  b=max(vec3(0.),mix(vec3(lum),b,uEst>1.5?1.22:1.08));
+  if(uEst<1.5){ c=b*(cap>.5?1.08:.95); if(cd>.5&&cap<.5){c=b*1.35;c=mix(c,mix(c,vec3(1.),.75),step(.975,sp));} }
+  else{ vec3 so=b*vec3(.66,.42,.4); c=mix(so,b,smoothstep(.1,.125,df)); c=mix(c,b*1.16+.015,smoothstep(.66,.685,df)*.8);
+   if(cap>.5)c=b*1.05;
+   if(cd>.5&&cap<.5){c*=1.5;c=mix(c,min(c*2.,vec3(1.)),smoothstep(.9,.905,sp)*.6);}
+   if(cap<.5){c=mix(c,vec3(1.,.99,.95),smoothstep(cd>.5?.968:.991,cd>.5?.971:.993,sp));
+    c=mix(c,mix(c,vec3(1.,.93,.8),.55),smoothstep(.7,.72,1.-dot(Nv,V))*step(.1,df));} }
+  ${linha}
+  float lp=uPl.w-dot(uPl.xyz,vP),lw=uEst<1.5?.02:.011;
+  if(cap<.5&&lp<lw)c=uEst<1.5?vec3(.018,.006,.003):vec3(.07,.014,.006);
+  gl_FragColor=vec4(c,1.);
+ }`;
+const SAI='gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
+const GL=`
+uniform float uPor,uFavo,uMancha,uH,uCru,uSeco,uTorto,uIsCap,uEst; uniform vec3 uCar; uniform vec4 uC,uPl; uniform mat3 normalMatrix;
+varying vec3 vP,vNo;
+vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i).x,h3(i+vec3(1,0,0)).x,f.x),mix(h3(i+vec3(0,1,0)).x,h3(i+vec3(1,1,0)).x,f.x),f.y),mix(mix(h3(i+vec3(0,0,1)).x,h3(i+vec3(1,0,1)).x,f.x),mix(h3(i+vec3(0,1,1)).x,h3(i+vec3(1,1,1)).x,f.x),f.y),f.z);}
+// Esfera por célula; devolve a parede do fundo da bolha cortada pela superfície.
+bool bolha(vec3 p,float e,float sd,float dens,vec3 N,out vec3 nb,out float ao){
+ vec3 q=p*e+sd; vec3 id=floor(q)+200.; vec3 a=h3(id),b=h3(id+71.7); if(a.x>dens)return false;
+ float r=.1+.34*a.y*a.y; vec3 d=fract(q)-.5-(b-.5)*(1.-2.*r); float l=dot(d,d); if(l>r*r)return false;
+ float k=dot(d,N),t=k+sqrt(k*k-l+r*r); nb=-(d-N*t)/r; ao=1.-.55*clamp(t/(1.5*r),0.,1.); return true;}
+`;
+function massa(cap,local){
+ const m=new T.MeshPhysicalMaterial({roughness:cap?.42:.3,clearcoat:cap?.12:.45,clearcoatRoughness:.22,envMapIntensity:.8,side:T.DoubleSide});
+ m.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,U,{uIsCap:{value:cap?1:0},uLocal:{value:local},uCapN:capN});
+  s.vertexShader='uniform mat4 uLocal;uniform vec3 uCapN;uniform float uIsCap;varying vec3 vP,vNo;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=(uLocal*vec4(position,1.)).xyz;vNo=mix(normal,uCapN,uIsCap);');
+  s.fragmentShader=GL+s.fragmentShader
+  .replace('#include <color_fragment>',`
+   vec3 No=normalize(vNo),nB=No; float ao=1.; bool tem=false;
+   float rr=length(vP.xz);
+   vec3 ed=uC.x>0.?vec3((rr-uC.x)/uC.y,(vP.y-uH*.5)/(uH*.5),0.):vec3(vP.x/uC.y,(vP.y-uH*.45)/(uH*.55),vP.z/uC.z);
+   float dentro=clamp(length(ed),0.,1.2);
+   float lado=1.+uTorto*(vP.x/uC.w);
+   float po=uPor*lado*mix(.55,1.15,smoothstep(.2,1.,dentro));
+   vec3 pr=vec3(vP.x*.8-vP.z*.6,vP.y,vP.x*.6+vP.z*.8), ps=vec3(vP.x,vP.y*.8-vP.z*.6,vP.y*.6+vP.z*.8);
+   tem=bolha(pr,mix(11.,7.,uPor),3.3,po*.75,No,nB,ao);
+   if(!tem)tem=bolha(ps,15.,17.1,po*.9,No,nB,ao);
+   if(!tem)tem=bolha(vP,26.,41.7,po,No,nB,ao);
+   vec3 col=diffuseColor.rgb;
+   col*=.97+.05*vn(vP*5.);
+   col=mix(col,col*vec3(1.,.93,.78),smoothstep(.7,1.05,dentro)*uIsCap*.6*step(uEst,.5));
+   float cru=uCru*uIsCap*(1.-smoothstep(.15,.85,dentro));
+   col=mix(col,col*vec3(1.,.86,.55),cru);
+   float topo=uH-vP.y+.05*vn(vP*4.);
+   col=mix(col,mix(col*uCar*1.6,uCar,.45),step(uEst,.5)*uMancha*(uIsCap>.5?.85*exp(-topo*22.):.7*exp(-topo*5.)));
+   float br=uSeco*(uIsCap>.5?smoothstep(.82,1.1,dentro):.55+.45*vn(vP*3.))*lado;
+   col=mix(col,vec3(.36,.13,.03),clamp(br,0.,.9)); col=mix(col,vec3(.05,.025,.015),clamp(br*1.6-.95,0.,.9));
+   if(uFavo>0.){vec3 q=ps*34.;vec3 id=floor(q)+300.;vec3 a=h3(id),b=h3(id+13.1);
+    float d=length(fract(q)-.5-(b-.5)*.6); float dn=uFavo*(.45+.9*vP.y/uH);
+    col=mix(col,vec3(.05,.025,.012),step(a.x,dn)*(1.-smoothstep(.11+.1*a.y,.17+.12*a.y,d))*.92);}
+   if(tem)col*=ao*vec3(1.,.95,.86);
+   diffuseColor.rgb=col;`)
+  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,cru);if(tem)roughnessFactor=.5;roughnessFactor=mix(roughnessFactor,.8,clamp(br,0.,1.));')
+  .replace('#include <normal_fragment_maps>',`
+   vec3 gr=vec3(vn(vP*38.),vn(vP*38.+9.),vn(vP*38.+21.))-.5;
+   normal=normalize(normalMatrix*(tem?nB:No+step(uEst,.5)*gr*(uIsCap>.5?.045:.02)));
+   geometryNormal=normal;`)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*mix(.03,.16,uIsCap)*ao;')
+  .replace(SAI,FIM('diffuseColor.rgb*(tem?.72:1.)','','0.'));
+ };
+ return m}
+const capN={value:new T.Vector3(0,0,1)}, capL=new T.Matrix4();
+const mM=massa(0,new T.Matrix4()), mMc=massa(1,capL);
+const mC=new T.MeshPhysicalMaterial({vertexColors:true,clearcoat:1,clearcoatRoughness:.04,roughness:.16,envMapIntensity:.75}), mCc=new T.MeshPhysicalMaterial({clearcoat:.6,roughness:.2});
+for(const[m,cap,loc]of[[mC,0,new T.Matrix4()],[mCc,1,capL]])m.onBeforeCompile=s=>{
+ Object.assign(s.uniforms,{uEst:U.uEst,uPl:U.uPl,uCar:U.uCar,uIsCap:{value:cap},uLocal:{value:loc}});
+ s.vertexShader='uniform mat4 uLocal;attribute float aD;varying vec3 vP;varying float vD;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=(uLocal*vec4(position,1.)).xyz;vD=aD;');
+ s.fragmentShader='uniform float uEst,uIsCap;uniform vec3 uCar;uniform vec4 uPl;varying vec3 vP;varying float vD;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uIsCap<.5&&vD>.013)discard;').replace(SAI,FIM('mix(uCar,vec3(.35,.12,.02),.12)','if(cap<.5&&vD>(uEst<1.5?-.034:-.024))c=uEst<1.5?vec3(.018,.006,.003):vec3(.07,.014,.006);','1.'))};
+// contorno: casca invertida com espessura constante na tela
+const uEsp={value:.01}, contorno=calda=>{const m=new T.MeshBasicMaterial({side:T.BackSide,clippingPlanes:null});
+ m.onBeforeCompile=s=>{s.uniforms.uEsp=uEsp;if(calda)s.fragmentShader='varying float vD;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vD>.013)discard;');
+  s.vertexShader='uniform float uEsp;attribute float aD;varying float vD;\n'+s.vertexShader.replace('#include <begin_vertex>','vD=aD;vec3 transformed=position+normal*uEsp'+(calda?'*(1.-smoothstep(-.034,-.008,aD));':';'))};m.customProgramCacheKey=()=>'contorno'+calda;return m};
+const mL=contorno(0),mLc=contorno(1);
+const gM=new T.BufferGeometry(), gC=new T.BufferGeometry(), gP=new T.PlaneGeometry(9,6);
+const oM=new T.Mesh(gM,mM), oC=new T.Mesh(gC,mC); G.add(oM,oC); oM.renderOrder=oC.renderOrder=5;
+const lM=new T.Mesh(gM,mL),lC=new T.Mesh(gC,mLc);G.add(lM,lC);lM.renderOrder=lC.renderOrder=6;
+const st=[];
+function tampa(geo,mat,ord){ // tampa do corte via stencil
+ for(const[side,op]of[[T.BackSide,T.IncrementWrapStencilOp],[T.FrontSide,T.DecrementWrapStencilOp]]){
+  const m=new T.Mesh(geo,new T.MeshBasicMaterial({side,depthWrite:false,depthTest:false,colorWrite:false,stencilWrite:true,stencilFunc:T.AlwaysStencilFunc,stencilFail:op,stencilZFail:op,stencilZPass:op,clippingPlanes:corte}));
+  m.renderOrder=ord;m.frustumCulled=false;G.add(m);st.push(m)}
+ Object.assign(mat,{stencilWrite:true,stencilRef:0,stencilFunc:T.NotEqualStencilFunc,stencilFail:T.KeepStencilOp,stencilZFail:T.KeepStencilOp,stencilZPass:T.KeepStencilOp,side:T.DoubleSide});
+ const c=new T.Mesh(gP,mat);c.renderOrder=ord+.1;c.matrixAutoUpdate=false;c.matrix=capL;c.frustumCulled=false;c.onAfterRender=r=>r.clearStencil();G.add(c);st.push(c);return c}
+const tC=tampa(gC,mCc,1), tM=tampa(gM,mMc,2);
+
+/* ---------- Geometria ---------- */
+const NU=440,NV=170;
+function perfil(fm){ // raio e altura, da base ao topo, já desenformado
+ const p=new T.Path();
+ if(fm==='classica'){p.moveTo(.6,0);p.lineTo(.96,0);p.quadraticCurveTo(1.03,0,1.015,.07);p.lineTo(.87,.6);p.quadraticCurveTo(.82,.76,.66,.77);p.lineTo(.5,.77);p.quadraticCurveTo(.34,.76,.31,.62);p.lineTo(.25,.06);p.quadraticCurveTo(.25,0,.31,0);p.closePath();return[p,.77,1]}
+ if(fm==='ret'){p.moveTo(0,0);p.lineTo(.95,0);p.quadraticCurveTo(1,0,.995,.05);p.lineTo(.92,.54);p.quadraticCurveTo(.905,.64,.82,.64);p.lineTo(0,.64);return[p,.64,0]}
+ if(fm==='bowl'){p.moveTo(0,0);p.lineTo(.93,0);p.quadraticCurveTo(1,0,.995,.07);p.bezierCurveTo(.97,.5,.62,.84,0,.84);return[p,.84,0]}
+ if(fm==='redonda'){p.moveTo(0,0);p.lineTo(.91,0);p.quadraticCurveTo(.96,0,.96,.05);p.lineTo(.94,.5);p.quadraticCurveTo(.93,.6,.83,.6);p.lineTo(0,.6);return[p,.6,0]}
+ p.moveTo(0,0);p.lineTo(.98,0);p.quadraticCurveTo(1.04,0,1.02,.06);p.lineTo(.76,.62);p.quadraticCurveTo(.72,.72,.62,.72);p.lineTo(0,.72);return[p,.72,0]}
+const rnd=i=>{const x=Math.sin(i*127.1+11.7)*43758.5453;return x-Math.floor(x)};
+const PING=Array.from({length:15},(_,i)=>({a:(i+rnd(i)*.75)/15*Math.PI*2,w:.075+.07*rnd(i+40),l:.12+.88*rnd(i+80)}));
+function ligar(g,fechado){
+ const ix=[],n=NV+(fechado?0:1),lim=NV;
+ for(let j=0;j<lim;j++)for(let i=0;i<NU;i++){const a=j*NU+i,b=j*NU+(i+1)%NU,c=((j+1)%n)*NU+i,d=((j+1)%n)*NU+(i+1)%NU;ix.push(a,c,b,b,c,d)}
+ g.setIndex(ix);return n}
+let H=1,RA=1,Q;
+function modelar(){
+ const s=V,q=Q=cozinhar(s),[path,h0,anel]=perfil(s.fm),pts=path.getSpacedPoints(NV);
+ const k=clamp(Math.cbrt(q.massa/1026),.6,1.5),c=q.cai,n=ligar(gM,anel);
+ const P=new Float32Array(n*NU*3); H=h0*k*(1-.86*c); RA=0;
+ const [ax,az]=s.fm==='ret'?[1.28,.72]:[1,1];
+ for(let i=0;i<NU;i++){
+  const t=i/NU*Math.PI*2,co=Math.cos(t),si=Math.sin(t),ex=s.fm==='ret'?.36:1;
+  const dx=Math.sign(co)*Math.abs(co)**ex*ax,dz=Math.sign(si)*Math.abs(si)**ex*az;
+  const poca=1+c*(.13*Math.sin(3*t+1)+.09*Math.sin(5*t+2.4)+.05*Math.sin(9*t));
+  const gomo=s.fm==='canelada'?.05*(1-c)*(Math.abs(Math.cos(t*8))*2-1):0;
+  for(let j=0;j<n;j++){
+   let r=pts[j].x; const yn=pts[j].y/h0;
+   if(anel&&r<.58)r=mix(r,r*.02,ss(.3,.9,c)); // o furo fecha quando desaba
+   r*=1+gomo*ss(.25,.7,r);
+   const barriga=(1-ss(.3,1,q.firme))*.12*Math.sin(Math.PI*Math.min(1,yn+.15));
+   r*=(1+.5*c*(1-.5*yn*yn)+barriga)*mix(1,poca,ss(.2,.8,r));
+   const o=(j*NU+i)*3; P[o]=r*dx*k; P[o+1]=pts[j].y*k*(1-.86*c); P[o+2]=r*dz*k;
+   RA=Math.max(RA,Math.hypot(P[o],P[o+2]))}}
+ gM.setAttribute('position',new T.BufferAttribute(P,3)); gM.deleteAttribute("normal"); gM.computeVertexNormals();
+ const N=gM.attributes.normal.array;
+ if(!anel)for(let i=0;i<NU;i++){N.set([0,-1,0],i*3);N.set([0,1,0],(NV*NU+i)*3)}
+ gM.computeBoundingSphere();
+ // cores e textura
+ const cor=rampa(CORM,q.gema).lerp(new T.Color('#fbf3e0'),.1*(s.lc-1));
+ if(s.vt==='gotas')cor.lerp(new T.Color('#b98242'),s.vq/30*.16);
+ if(q.f.fumo)cor.lerp(new T.Color('#a8804e'),q.f.fumo*q.cozido*.7);
+ document.documentElement.style.setProperty('--pud','#'+cor.getHexString());
+ const lin=cor.clone().convertSRGBToLinear(); mM.color.copy(lin); mMc.color.copy(lin); // cores em linear
+ const cc=rampa(CORC,q.ce).convertSRGBToLinear();
+ U.uPor.value=q.por; U.uFavo.value=s.vt==='favo'?.13*Math.sqrt(s.vq)*(s.vq>0):0; U.uCar.value.copy(cc); U.uMancha.value=clamp(s.ac/120)*ss(3,5.5,q.ce);
+ U.uH.value=H; U.uCru.value=1-q.cozido; U.uSeco.value=q.seco; U.uTorto.value=q.f.torto||0;
+ U.uC.value.set(anel&&c<.5?.62*k:0,anel&&c<.5?.42*k:RA*(s.fm==='ret'?.95:1),RA*(s.fm==='ret'?.56:1),RA);
+ mM.roughness=mix(.3,.16,c);
+ // calda: casca deslocada pela normal, com pingos
+ const tem=s.ac>0; oC.visible=tem; tem&&caldar(P,N,n,anel,k,cc,q);
+ som.scale.setScalar(RA*2.6);
+ mostrar(oculto()?cozinhar(seguro(S)):q)}
+function caldar(P,N,n,anel,k,cc,q){
+ ligar(gC,anel);
+ const s=V,a=s.ac/500,derr=ss(2.4,5,q.ce),A=new Float32Array(P.length),C=new Float32Array(P.length),DD=new Float32Array(P.length/3);
+ const esp=(.012+.05*Math.sqrt(a))*k, cai=q.cai, base=mix(mix(.07,.1+.2*a,derr),.3+.4*a,cai*derr), pl=derr*(.18+1.15*Math.sqrt(a))*(1-.72*cai), larg=(1+.7*a)*(1+cai);
+ const fino=cc.clone().lerp(mM.color,.22*(1-ss(9,12,q.ce))*derr);
+ for(let i=0;i<NU;i++){
+  const t=i/NU*Math.PI*2,borda=H*(1-base-.02*Math.sin(t*7));
+  const perto=PING.map(g=>{let d=Math.abs(t-g.a);return{d:Math.min(d,Math.PI*2-d),w:g.w*larg*k*.62,y:H*(1-base-g.l*pl)}}).filter(g=>g.d<.7);
+  for(let j=0;j<n;j++){
+   const v=j*NU+i,o=v*3,y=P[o+1],ny=N[o+1],rr=Math.hypot(P[o],P[o+2]);
+   // distância até a borda da calda: faixa de cima unida suavemente aos pingos
+   let D=borda-y,bulbo=0;const sk=.07*k;
+   for(const g of perto){const x=g.d*rr,dy=Math.max(0,g.y+g.w-y),q1=Math.hypot(x,dy)-g.w,h=Math.max(sk-Math.abs(D-q1),0)/sk;
+    D=Math.min(D,q1)-h*h*sk*.25;bulbo=Math.max(bulbo,Math.exp(-(x*x+(y-g.y-g.w)**2)/(g.w*g.w*.8)))}
+   let e=-.022*k;
+   if(ny>-.6)e=mix(e,esp*(1+.8*bulbo*derr*(1-ss(.3,.9,ny))),ss(.012*k,-.055*k,D)**.8);
+   DD[v]=ny>-.6?Math.max(-1,D/k):1;
+   if(derr<1&&e>0)e+=(1-derr)*.016*k*(rnd(v%9973)-.2);
+   A[o]=P[o]+N[o]*e;A[o+1]=P[o+1]+N[o+1]*e;A[o+2]=P[o+2]+N[o+2]*e;
+   const w=clamp(e/(esp*1.05)),x=w*w;
+   C[o]=mix(fino.r,cc.r,x);C[o+1]=mix(fino.g,cc.g,x);C[o+2]=mix(fino.b,cc.b,x)}}
+ gC.setAttribute('position',new T.BufferAttribute(A,3));gC.setAttribute('color',new T.BufferAttribute(C,3));gC.setAttribute('aD',new T.BufferAttribute(DD,1));
+ gC.deleteAttribute("normal"); gC.computeVertexNormals();
+ if(!anel){const M=gC.attributes.normal.array;for(let i=0;i<NU;i++){M.set([0,-1,0],i*3);M.set([0,1,0],(NV*NU+i)*3)}}
+ gC.computeBoundingSphere();
+ const cru=1-derr,qm=ss(11.5,14.5,q.ce);
+ mC.roughness=Math.max(mix(.16,.95,cru),mix(.16,.5,qm));mC.clearcoat=(1-cru)*(1-.5*qm);
+ mCc.color.copy(cc);mCc.roughness=mC.roughness}
+
+/* ---------- Interface ---------- */
+const num=(x,d=1)=>x.toLocaleString('pt-BR',{maximumFractionDigits:d});
+const opts=(id,o)=>{$(id).innerHTML=Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${id}" id="${id}-${v}" value="${v}"><span>${n}</span></label>`).join('')};
+opts('vt',BAUN);opts('fo',Object.fromEntries(Object.entries(FORNOS).map(([a,b])=>[a,b.n])));opts('fm',FORMAS);opts('es',{'3d':'3D clássico','2d':'2D','anime':'Anime'});
+const NUMS=['ov','ge','lc','vq','ac','tc','te','mi','cp','ca'];
+const hora=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60:'');
+function ponto(c){return!S.ac?'sem calda':c<2.5?'açúcar cru':c<4.5?'derretendo':c<6.3?'dourado':c<9.3?'âmbar':c<11.5?'escuro':'queimado'}
+function mostrar(q){
+ const f=q.f,s=S,set=(i,a)=>Object.entries(a).forEach(([k,v])=>$(i)[k]=v);
+ set('te',{min:f.lo,max:f.hi,step:f.st});set('mi',{min:0,max:f.mm,step:f.ms});
+ set('vq',s.vt==='favo'?{min:0,max:3,step:.5}:{min:0,max:30,step:1});
+ $('vqr').style.display=!s.vt||s.vt==='nada'?'none':'';$('te').disabled=$('mi').disabled=!s.fo;
+ for(const i of NUMS){const e=$(i);e.value=s[i];e.style.setProperty('--f',(s[i]-e.min)/(e.max-e.min)*100+'%')}
+ for(const i of['vt','fo','fm','es'])for(const e of document.getElementsByName(i))e.checked=e.value===s[i];
+ $('ov-v').textContent=s.ov;$('ge-v').textContent=s.ge;$('lc-v').textContent=num(s.lc)+(s.lc>1?' latas':' lata');
+ $('vq-v').textContent=s.vt==='favo'?num(s.vq)+(s.vq>1?' favos':' favo'):s.vq+(s.vq===1?' gota':' gotas');
+ $('ac-v').textContent=s.ac+' g';$('tc-v').textContent=num(s.tc)+' min'+(oculto()?'':', '+ponto(q.ce));
+ $('te-l').textContent=f.u==='°C'?'Temperatura':f.u==='chama'?'Chama':'Potência';
+ $('te-v').textContent=!s.fo?'escolha o forno':f.u==='°C'?s.te+' °C':f.u==='chama'?(s.te<34?'baixa':s.te<67?'média':'alta'):s.te+'%';
+ $('mi-v').textContent=hora(s.mi);
+ const[n,a,b]=veredito(seguro(s),q);$('nota').innerHTML=n+' <small>/ 100</small>';$('ti').textContent=a;$('tx').textContent=b;
+ $('cb').textContent=s.cut?'Fechar corte':'Cortar pudim';$('cb').setAttribute('aria-pressed',s.cut);$('k').className=s.cut?'on':''}
+let pend=0;
+function mudar(p,kick=1){Object.assign(S,p);if(!J.on)try{localStorage.setItem('pudim',JSON.stringify(S))}catch(e){}
+ if(oculto()){mostrar(cozinhar(seguro(S)));pronto();if('es'in p)cortar();return}
+ if(!pend)pend=requestAnimationFrame(()=>{pend=0;modelar();cortar();kick&&balancar(.35)})}
+$('p').addEventListener('submit',e=>e.preventDefault());
+$('p').addEventListener('input',e=>{const t=e.target;
+ if(t.name==='modo')return t.value==='desafio'?entrar():sair();
+ if(oculto()){J.tocou[t.closest('fieldset').querySelector('legend').textContent]=1;if(t.name==='fo')return mudar({fo:t.value,te:FORNOS[t.value].lo,mi:0});if(t.name==='vt')return mudar({vt:t.value,vq:0})}
+ if(t.type==='range')return mudar({[t.id]:+t.value});
+ if(t.name==='fo'){const f=FORNOS[t.value];return mudar({fo:t.value,te:f.te,mi:f.mi})}
+ if(t.name==='vt')return mudar({vt:t.value,vq:t.value==='favo'?1:t.value==='gotas'?10:0});
+ mudar({[t.name]:t.value})});
+$('ideal').onclick=()=>mudar({...IDEAL,cut:S.cut,cp:S.cp,ca:S.ca,es:S.es});
+$('sorte').onclick=()=>{const e=o=>{const k=Object.keys(o);return k[Math.random()*k.length|0]},r=(a,b,p=1)=>a+Math.round(Math.random()*(b-a)/p)*p,fo=e(FORNOS),f=FORNOS[fo],vt=e(BAUN);
+ mudar({ov:r(1,9),ge:r(0,9),lc:r(.5,2.5,.5),vt,vq:vt==='favo'?r(.5,3,.5):vt==='gotas'?r(1,30):0,ac:r(0,500,10),tc:r(2,14,.5),fo,te:clamp(Math.round(f.te*(.8+Math.random()*.6)/f.st)*f.st,f.lo,f.hi),mi:clamp(Math.round(f.mi*(.4+Math.random()*1.2)/f.ms)*f.ms,0,f.mm),fm:e(FORMAS)})};
+const parado=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let giro=null;
+function virar(al,ph){const o=new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));let d=al===null?0:(al-o.theta)%(Math.PI*2);
+ if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;giro={o,th:o.theta,d,ph:o.phi,pf:ph,t:parado?1:0}}
+$('cb').onclick=()=>{S.cut=!S.cut;if(S.cut)S.es==='2d'?virar(S.ca*Math.PI/180,1.4):virar(S.ca*Math.PI/180+.45,1.2);mudar({},0)};
+for(const i of['cp','ca'])$(i).addEventListener('input',()=>mudar({[i]:+$(i).value},0));
+function cortar(){const a=S.ca*Math.PI/180,n=capN.value.set(Math.sin(a),0,Math.cos(a)),d=S.cp/100*RA*.98;
+ capL.makeRotationY(a).setPosition(n.x*d,H/2,n.z*d);
+ local.normal.copy(n).negate();local.constant=d;
+ for(const m of st)m.visible=S.cut;tC.visible=tC.visible&&V.ac>0;st[0].visible=st[1].visible=S.cut&&V.ac>0;
+ mM.clippingPlanes=mC.clippingPlanes=S.cut?corte:null;mL.clippingPlanes=mLc.clippingPlanes=mM.clippingPlanes;mL.needsUpdate=mLc.needsUpdate=mM.needsUpdate=mC.needsUpdate=lastCut!==S.cut;lastCut=S.cut;estilo()}
+// brilhinhos do anime, só quando o pudim sai bom
+const bc=document.createElement('canvas');bc.width=bc.height=128;{const x=bc.getContext('2d');x.fillStyle='#fff';x.beginPath();x.moveTo(64,0);for(const[a,b]of[[128,64],[64,128],[0,64],[64,0]])x.quadraticCurveTo(64,64,a,b);x.fill()}
+const bt=new T.CanvasTexture(bc),brilhos=[[-1.25,.62,.1],[1.3,.35,.25],[.95,.95,-.3],[-.75,1.02,-.4],[1.12,-.42,.6]].map(([x,y,z],i)=>{const m=new T.Sprite(new T.SpriteMaterial({map:bt,transparent:true,depthWrite:false}));m.position.set(x,y,z);m.userData=i*1.3;sc.add(m);return m});
+function estilo(){const e=S.es,n=e==='3d'?0:e==='2d'?1:2;U.uEst.value=n;
+ lM.visible=n>0;lC.visible=n>0&&V.ac>0;for(const m of[mL,mLc])m.color.set(n===1?'#251006':'#4a1a0c').convertSRGBToLinear();
+ som.material.map=n?somD:somM;U.uPl.value.set(capN.value.x,0,capN.value.z,S.cut?local.constant:99);
+ const bom=n===2&&!oculto()&&veredito(V,Q)[0]>=90;brilhos.forEach(b=>b.visible=bom)}
+$('es').addEventListener('input',e=>{const v=e.target.value;
+ virar(v==='2d'?(S.cut?S.ca*Math.PI/180:0):null,v==='2d'?1.4:1.15);mudar({es:v})});
+const local=new T.Plane();let lastCut=null;
+
+/* ---------- Modo desafio ---------- */
+const PTS=[['açúcar cru',0,2.5],['derretendo',2.5,4.5],['dourado',4.5,6.3],['âmbar',6.3,9.3],['escuro',9.3,11.5],['queimado',11.5,40]];
+const nome=(x,l)=>l.find(([,a,b])=>x>=a&&x<b)?.[0]??l[l.length-1][0];
+const FUR=[['lisinho',0,.06],['com alguns furinhos',.06,.5],['cheio de furinhos',.5,2]], COR=[['clarinha',0,.27],['cor de creme',.27,.52],['bem amarela',.52,9]];
+const QTD=[['sem calda',0,1],['um fio de calda',1,150],['calda na medida',150,300],['calda até afogar',300,999]], TAM=[['pequeno',0,760],['médio',760,1700],['grande',1700,9999]];
+const FIR=[['mole demais',0,.42],['molinho',.42,.88],['firme',.88,9]], BAU={nada:'sem baunilha',gotas:'baunilha em gotas',favo:'pontinhos de favo'};
+const faixa=(x,[a,b],e)=>x>=a&&x<=b?1:clamp(1-Math.min(Math.abs(x-a),Math.abs(x-b))/e);
+// Cada critério: rótulo, nota de 0 a 1 e o que saiu no prato.
+const CR={
+ firme:['Textura',(v,s,q)=>faixa(q.firme,v,.6)*(q.borracha>.1?1-q.borracha:1),(s,q)=>q.borracha>.1?'borrachudo':nome(q.firme,FIR)],
+ fm:['Forma',(v,s,q)=>s.fm===v&&q.firme>=.42?1:0,(s,q)=>q.firme>=.42?FORMAS[s.fm].toLowerCase():'desabou, não dá para saber'],
+ fo:['Forno',(v,s)=>s.fo===v?1:0,s=>FORNOS[s.fo].n.toLowerCase()],
+ furos:['Furinhos',(v,s,q)=>faixa(q.por,v,.4),(s,q)=>nome(q.por,FUR)],
+ cor:['Cor da massa',(v,s,q)=>faixa(q.gema,v,.3),(s,q)=>nome(q.gema,COR)],
+ ponto:['Ponto do caramelo',(v,s,q)=>s.ac?faixa(q.ce,v,3.5):0,(s,q)=>s.ac?nome(q.ce,PTS):'sem calda'],
+ qtd:['Calda',(v,s)=>faixa(s.ac,v,140),s=>nome(s.ac,QTD)],
+ vt:['Baunilha',(v,s)=>s.vt===v&&(v==='nada'||s.vq>0)?1:0,s=>s.vq?BAU[s.vt]:BAU.nada],
+ favo:['Baunilha',(v,s)=>s.vt==='favo'?faixa(s.vq,v,2):0,s=>s.vq?BAU[s.vt]+(s.vt==='favo'?' ('+num(s.vq)+')':''):BAU.nada],
+ tam:['Tamanho',(v,s,q)=>faixa(q.massa,v,600),(s,q)=>nome(q.massa,TAM)],
+ seco:['Casca',(v,s,q)=>faixa(q.seco,v,.4),(s,q)=>q.seco>.15?'tostada':'macia']
+};
+const LISO=[0,.06],AMBAR=[6.3,9.3],DOUR=[4.5,6.3],ESC=[9.3,11.5],AMAR=[.52,9],CLARO=[0,.27],MUITA=[300,500],FIO=[10,149],GRANDE=[1700,9999],PEQ=[0,760];
+const PEDIDOS=[
+ ['Dona Cida','Quero o clássico: forma com furo no meio, bem lisinho e com caramelo cor de âmbar.',{fm:'classica',furos:LISO,ponto:AMBAR}],
+ ['Seu Osvaldo','Pudim bom é pudim com furinho! Faz na forma redonda lisa, com caramelo bem escuro.',{fm:'redonda',furos:[.06,2],ponto:ESC}],
+ ['Bia','Bem amarelinho e com aqueles pontinhos de baunilha de verdade. Sem nenhum furinho, tá?',{cor:AMAR,vt:'favo',furos:LISO}],
+ ['Rafa','Moro numa quitinete e só tenho air fryer. Dá para sair lisinho e com caramelo âmbar?',{fo:'air',furos:LISO,ponto:AMBAR}],
+ ['Vó Nena','Quero o pudim afogado na calda, mas calda dourada, clarinha. Forma canelada, igual à minha.',{fm:'canelada',qtd:MUITA,ponto:DOUR}],
+ ['Téo, 8 anos','Quero um pudim GIGANTE igual a uma montanha redonda! E sem calda. Calda é eca.',{tam:GRANDE,fm:'bowl',qtd:[0,0]}],
+ ['Chef Lívia','Minimalista. Retangular, massa clarinha, baunilha em gotas e só um fio de calda escura.',{fm:'ret',cor:CLARO,vt:'gotas',qtd:FIO,ponto:ESC}],
+ ['Dudu','Gosto dele molinho, de comer de colher. Mas, se chegar uma sopa, eu devolvo. Pode ser no bowl.',{firme:[.42,.879],fm:'bowl'}],
+ ['Tia Sônia','Na panela de pressão, como minha mãe fazia. E o dela não tinha um furinho sequer.',{fo:'pressao',furos:LISO}],
+ ['Marcão','No fogão a lenha, para família grande. Massa bem amarela, alguns furinhos e nada de casca tostada.',{fo:'lenha',tam:GRANDE,cor:AMAR,furos:[.06,.5],seco:[0,.15]}],
+ ['Nina','Um pudim gótico: caramelo queimado de propósito, forma canelada e favo de baunilha sem economizar.',{ponto:[11.5,40],fm:'canelada',favo:[2,3]}],
+ ['Helena, crítica','Pequeno, retangular, no forno elétrico. Lisinho, bem amarelo, com favo e um fio de caramelo âmbar. Vou reparar em tudo.',{tam:PEQ,fm:'ret',fo:'eletrico',furos:LISO,cor:AMAR,vt:'favo',qtd:FIO,ponto:AMBAR}]
+];
+const FR={ // para os pedidos sorteados depois dos 12
+ fm:Object.entries({classica:'na forma com furo no meio',ret:'retangular',bowl:'no formato de bowl',redonda:'na forma redonda lisa',canelada:'na forma canelada'}),
+ fo:Object.entries({gas:'feito no forno a gás',eletrico:'feito no forno elétrico',boca:'feito na boca do fogão',air:'feito na air fryer',pressao:'feito na panela de pressão'}),
+ furos:[[LISO,'sem nenhum furinho'],[[.06,.5],'com alguns furinhos'],[[.5,2],'cheio de furinhos']],
+ cor:[[AMAR,'com a massa bem amarela'],[CLARO,'com a massa clarinha']],
+ ponto:[[DOUR,'com caramelo dourado'],[AMBAR,'com caramelo âmbar'],[ESC,'com caramelo escuro']],
+ vt:[['favo','com pontinhos de favo de baunilha'],['gotas','com baunilha em gotas'],['nada','sem baunilha']],
+ tam:[[PEQ,'pequeno'],[GRANDE,'para família grande']]};
+const GENTE=['Paulinha','Seu Jorge','Carol','Tio Beto','Manu','Dona Ivone','Léo','Jussara'];
+function pedido(i){if(i<PEDIDOS.length)return PEDIDOS[i];
+ const g=n=>Math.floor(rnd(i*31+n)*1e4), ks=Object.keys(FR).sort((a,b)=>rnd(i*17+a.length*3+a.charCodeAt(1))-rnd(i*17+b.length*3+b.charCodeAt(1))).slice(0,4+g(1)%2),c={},t=[];
+ ks.forEach((k,j)=>{const[v,f]=FR[k][g(j+5)%FR[k].length];c[k]=v;t.push(f)});
+ return[GENTE[g(2)%GENTE.length],'Quero um pudim '+t.slice(0,-1).join(', ')+' e '+t[t.length-1]+'.',c]}
+function julgar(i,s,q){const c={firme:[.88,9],...pedido(i)[2]};
+ const l=Object.entries(c).map(([k,v])=>{const[n,f,d]=CR[k],x=f(v,s,q);return{n,x,ok:x>.999,d:d(s,q)}});
+ const n=Math.round(l.reduce((a,b)=>a+b.x,0)/l.length*100);return{l,n,e:n>=93?3:n>=75?2:n>=50?1:0}}
+const VAZIO={ov:0,ge:0,lc:.5,vt:null,vq:0,ac:0,tc:0,fo:null,te:150,mi:0,fm:null,cut:false,cp:0,ca:0};
+const salvar=()=>{try{localStorage.setItem('pudim-desafio',JSON.stringify({i:J.i,est:J.est}))}catch(e){}};
+const travar=x=>document.querySelectorAll('#p fieldset').forEach(f=>f.disabled=x);
+function cartaz(){const[g,t]=pedido(J.i),tot=Object.values(J.est).reduce((a,b)=>a+b,0);
+ $('pd-c').textContent=`Pedido ${J.i+1}${J.i<PEDIDOS.length?' de '+PEDIDOS.length:''}, ${g} · ${tot} ★`;$('pd-f').textContent='“'+t+'”'}
+function pronto(){const f=[];if(!J.tocou.Massa)f.push('massa');if(!S.vt)f.push('baunilha');if(!J.tocou.Caramelo)f.push('caramelo');if(!S.fo)f.push('forno');else if(!S.mi)f.push('tempo de forno');if(!S.fm)f.push('forma');
+ $('rv').disabled=f.length>0;$('falta').textContent=f.length?'Falta ajustar: '+f.join(', '):'Tudo pronto. Coragem.'}
+function censurar(limpo){J.rev=false;rev=null;px=parado?30:26;S.cut=false;if(limpo){Object.assign(S,VAZIO);J.tocou={}}
+ V={...IDEAL};document.body.classList.add('jogo','monta');document.body.classList.remove('fim');travar(false);cartaz();modelar();cortar();pronto();$('p').scrollTop=0}
+function entrar(){Livre={...S};try{const d=JSON.parse(localStorage.getItem('pudim-desafio')||'{}');J.i=d.i|0;J.est=d.est||{}}catch(e){}J.on=true;censurar(true)}
+function sair(){const es=S.es;J.on=J.rev=false;rev=null;px=1;Object.assign(S,Livre,{es});V=S;document.body.classList.remove('jogo','monta','fim');travar(false);mudar({})}
+$('rv').onclick=()=>{J.rev=true;V=S;document.body.classList.remove('monta');travar(true);modelar();cortar();rev={t:0};balancar(.6)};
+function fim(){px=1;const j=julgar(J.i,S,Q);J.est[J.i]=Math.max(J.est[J.i]||0,j.e);salvar();cartaz();
+ const ic=ok=>`<svg viewBox="0 0 12 12" aria-label="${ok?'Certo':'Errado'}"><path d="${ok?'M1 6.5 4.5 10 11 2':'M2 2l8 8M10 2l-8 8'}"/></svg>`;
+ $('rs').innerHTML=`<div class="t"><b>${['Devolveu o pudim','Comeu por educação','Pediu mais um pedaço','Chorou de emoção'][j.e]}</b></div>
+ <div class="t"><span class="e" aria-label="${j.e} de 3 estrelas">${'★'.repeat(j.e)}<i>${'★'.repeat(3-j.e)}</i></span><span>${j.n}% do pedido</span></div>
+ <ul>${j.l.map(x=>`<li class="${x.ok?'':'x'}">${ic(x.ok)}<span>${x.n}: ${x.d}</span></li>`).join('')}</ul>
+ <div class="a"><button type="button" id="dnv">Tentar de novo</button><button type="button" id="prox" class="p">Próximo</button></div>`;
+ $('dnv').onclick=()=>censurar(false);$('prox').onclick=()=>{J.i++;salvar();censurar(true)};
+ document.body.classList.add('fim');$('p').scrollTop=0;balancar(1)}
+
+/* ---------- Tremelique ---------- */
+const w={x:0,z:0,y:0,vx:0,vz:0,vy:0};
+function balancar(f,dx=Math.random()-.5,dz=Math.random()-.5){if(parado)return;const l=Math.hypot(dx,dz)||1,m=f*(1.25-.6*Q.firme)*(1-.65*Q.borracha);w.vx+=dx/l*m*3.4;w.vz+=dz/l*m*3.4;w.vy-=m*1.7}
+let pd;
+cv.addEventListener('pointerdown',e=>{pd=[e.clientX,e.clientY];giro=null});
+cv.addEventListener('pointerup',e=>{if(pd&&Math.hypot(e.clientX-pd[0],e.clientY-pd[1])<5){const a=cam.position,l=Math.hypot(a.x,a.z);balancar(1,-a.x/l,-a.z/l)}});
+cv.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();balancar(1)}});
+let W=0,HH=0,PX=0;
+function tamanho(){const a=cv.clientWidth,b=cv.clientHeight;if(!a||!b||(a===W&&b===HH&&px===PX))return;W=a;HH=b;PX=px;
+ cv.style.imageRendering=px>1?'pixelated':'';R.setPixelRatio(px>1?1/px:Math.min(devicePixelRatio,2));R.setSize(a,b,false);
+ const lat=innerWidth>620?$('p').offsetWidth:0,asp=(a-lat)/b;cam.aspect=a/b;
+ cam.fov=2*Math.atan(Math.tan(Math.PI/12)*Math.max(1,1.12/asp))*180/Math.PI;
+ cam.setViewOffset(a,b,-lat/2,0,a,b);cam.updateProjectionMatrix()}
+let ant=0,passo=-1;
+function quadro(t){requestAnimationFrame(quadro);t/=1000;const dt=Math.min(.033,t-ant);ant=t;
+ if(rev){rev.t+=dt;const z=[26,26,26,20,15,11,8,6,4,3,2],n=Math.floor(rev.t/.16);if(parado||n>=z.length){rev=null;fim()}else px=z[n]}
+ tamanho();
+ const K=mix(120,420,Q.firme),am=mix(3.2,6,Q.borracha);
+ for(let i=0;i<2;i++)for(const a of['x','z','y']){w['v'+a]+=(-K*w[a]-am*w['v'+a])*dt/2;w[a]+=w['v'+a]*dt/2}
+ uEsp.value=(S.es==='2d'?.0052:.0027)*cam.position.length()*Math.max(.8,cam.fov/30);
+ for(const m of brilhos){const z=parado?.8:Math.max(0,Math.sin(t*2.2+m.userData));m.scale.setScalar(.05+.24*z*z*z);m.material.rotation=.12*Math.sin(t+m.userData)}
+ if(S.es!=='2d'||t-passo>1/12){passo=t;
+ const ex=S.es==='3d'?1:1.7,sq=clamp(1+w.y*ex,.7,1.3),e=1/Math.sqrt(sq),b=parado?0:.045*Math.sin(t*1.3),sx=clamp(w.x*1.6*ex,-.5,.5),sz=clamp(w.z*1.6*ex,-.5,.5);
+ G.matrix.set(e,sx,0,-sx*H/2, 0,sq,0,b-H*sq/2, 0,sz,e,-sz*H/2, 0,0,0,1);G.matrixWorldNeedsUpdate=true;G.updateMatrixWorld(true);
+ plano.copy(local).applyMatrix4(G.matrixWorld);
+ som.material.opacity=.95-b*3}
+ if(giro){giro.t=Math.min(1,giro.t+dt/.7);const z=ss(0,1,giro.t);giro.o.theta=giro.th+giro.d*z;giro.o.phi=mix(giro.ph,giro.pf,z);cam.position.setFromSpherical(giro.o).add(ctl.target);if(giro.t>=1)giro=null}
+ ctl.update();R.render(sc,cam)}
+const comecar=d=>{if(d&&d.fo)Object.assign(S,d);modelar();cortar();$('wait').remove();requestAnimationFrame(quadro)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({...(J.on?Livre:S)}));
+hot?.ready?hot.ready(comecar):comecar(hot?.data);
+}
+</script>
+</body>
+</html>
